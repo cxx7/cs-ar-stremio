@@ -2,4 +2,6 @@
 build/
 *.iml
 .idea/
-local.properties
+local.propertiesnode_modules/
+.env
+node_modules

@@ -1,0 +1,20 @@
+{
+  "name": "cs-ar-stremio",
+  "version": "1.0.0",
+  "description": "Arabic Stremio addon built from cs-ar CloudStream providers",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "lint": "node --check src/server.js src/addon.js src/manifest.js src/config/*.js src/providers/*.js src/services/*.js src/utils/*.js src/middleware/*.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "cheerio": "^1.0.0",
+    "express": "^4.19.2",
+    "stremio-addon-sdk": "^1.6.10"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
