@@ -26,20 +26,14 @@ class HttpCatalogProvider extends BaseProvider {
   async fetchViaFlareSolverr(url) {
     const fsUrl = this.getFlareSolverrUrl();
     if (!fsUrl) throw new Error('FLARESOLVERR_URL not configured');
-    const body = {
-      cmd: 'request.get',
-      url,
-      maxTimeout: 60000,
-    };
+    const body = { cmd: 'request.get', url, maxTimeout: 60000 };
     const res = await fetch(fsUrl + '/v1', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(90000),
     });
-    if (!res.ok) {
-      throw new Error('FlareSolverr HTTP ' + res.status);
-    }
+    if (!res.ok) throw new Error('FlareSolverr HTTP ' + res.status);
     const data = await res.json();
     if (data.status !== 'ok' || !data.solution) {
       throw new Error('FlareSolverr failed: ' + (data.message || 'unknown'));
@@ -57,13 +51,9 @@ class HttpCatalogProvider extends BaseProvider {
       'accept-language': 'ar,en-US;q=0.9,en;q=0.8',
       ...headers,
     };
-
     let directErr = null;
     try {
-      const res = await fetch(url, {
-        signal: AbortSignal.timeout(this.timeoutMs),
-        headers: baseHeaders,
-      });
+      const res = await fetch(url, { signal: AbortSignal.timeout(this.timeoutMs), headers: baseHeaders });
       const mitigated = res.headers.get('cf-mitigated');
       if (mitigated === 'challenge' || res.status === 403) {
         directErr = new Error('Cloudflare challenge detected (status ' + res.status + ')');
@@ -75,7 +65,6 @@ class HttpCatalogProvider extends BaseProvider {
     } catch (err) {
       directErr = err;
     }
-
     if (this.getFlareSolverrUrl()) {
       try {
         const solved = await this.fetchViaFlareSolverr(url);
@@ -87,7 +76,6 @@ class HttpCatalogProvider extends BaseProvider {
     }
     throw directErr || new Error('Fetch failed');
   }
-}
 
   normalizeUrl(href, baseUrl) {
     try {
