@@ -1,7 +1,8 @@
+const crypto = require('crypto');
 const { BaseProvider, PROVIDER_STATES } = require('../base-provider');
 
 const BLOCKED_PATH_REGEX =
-  /\/(category|categories|tag|tags|genre|genres|year|years|country|actor|director|page|wp-content|wp-json|login|register|dmca|contact|privacy|terms)(\/|$|[?#])/i;
+  /\/(category|categories|tag|tags|genre|genres|year|years|country|actor|director|page|wp-content|wp-json|login|register|dmca|contact|privacy|terms|all-movies|dubbed-movies|asian-movies|anime-movies|movies_top_|series_top_|tvshows_top_|asian_top_|movies_collections|recent_series|recent_tvshows|recent_anime|tvshows|tvepisodes|asian-series|asian-episodes|anime-episodes)(\/|$|[?#])/i;
 
 const MEDIA_HINT_REGEX =
   /(movie|film|series|show|episode|ep|watch|video|post|anime|play|view|title)/i;
@@ -76,8 +77,11 @@ class HttpCatalogProvider extends BaseProvider {
 
       const normPath = urlObj.pathname.replace(/\/+$/, '') || '/';
       if (normPath === '/' || normPath === basePath) continue;
+      if (/^\/(movies|series|episodes|anime)$/i.test(normPath)) continue;
       if (BLOCKED_PATH_REGEX.test(urlObj.pathname + urlObj.search)) continue;
-      const hasSlugOrId = /(?:\/\d+|[-_]\d+|\.(?:html|php)$)/i.test(urlObj.pathname) || MEDIA_HINT_REGEX.test(urlObj.pathname);
+
+      const hasItemPath = /(?:\/(?:movies|series|episodes|anime|watch|video)\/[^/?#]+|(?:\/\d+|[-_]\d+|\.(?:html|php)$))/i.test(urlObj.pathname);
+      if (!hasItemPath) continue;
 
       const text = match[2]
         .replace(/<[^>]+>/g, ' ')
@@ -115,9 +119,14 @@ class HttpCatalogProvider extends BaseProvider {
     ];
   }
 
-  async search(query, type = 'movie') {
+  async search(input, maybeType = 'movie') {
+    const { query, type } =
+      typeof input === 'object' && input !== null
+        ? { query: input.query, type: input.type || 'movie' }
+        : { query: input, type: maybeType };
+
     const baseUrl = this.getResolvedBaseUrl();
-    if (!baseUrl) return [];
+    if (!baseUrl || !query) return [];
     const urls = this.buildSearchUrls(baseUrl, query, type);
 
     for (const url of urls) {
@@ -125,49 +134,24 @@ class HttpCatalogProvider extends BaseProvider {
         const html = await this.fetchText(url);
         const items = this.extractCandidates(html, baseUrl, type);
         if (items.length > 0) {
-          return items.map((item, idx) => ({
-            id: `csar:${this.id}:${Buffer.from(item.url).toString('base64url').slice(0, 32)}`,
-            type,
-            name: item.title,
-            url: item.url,
-            provider: this.id,
-            rank: idx + 1,
-          }));
+          return items.map((item, idx) => {
+            const hash = crypto.createHash('sha1').update(item.url).digest('hex').slice(0, 16);
+            return {
+              id: `csar:${this.id}:${hash}`,
+              type,
+              name: item.title,
+              url: item.url,
+              provider: this.id,
+              rank: idx + 1,
+            };
+          });
         }
       } catch {
         // انتقل للمسار البديل
       }
     }
+
     return [];
-  }
-
-  async getStreams(streamId) {
-    const parts = String(streamId).split(':');
-    if (parts.length < 3) return [];
-    let targetUrl = '';
-    try {
-      targetUrl = Buffer.from(parts.slice(2).join(':'), 'base64url').toString('utf8');
-    } catch {
-      return [];
-    }
-    if (!/^https?:\/\//i.test(targetUrl)) return [];
-
-    const html = await this.fetchText(targetUrl, { referer: this.getResolvedBaseUrl() });
-    const streams = [];
-    const mediaRegex = /(https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)(?:\?[^\s"'<>]*)?)/gi;
-    const seen = new Set();
-    let m;
-    while ((m = mediaRegex.exec(html)) !== null) {
-      const mediaUrl = m[1];
-      if (seen.has(mediaUrl)) continue;
-      seen.add(mediaUrl);
-      streams.push({
-        name: this.name,
-        title: `${this.name} — رابط مباشر`,
-        url: mediaUrl,
-      });
-    }
-    return streams.slice(0, 10);
   }
 }
 
