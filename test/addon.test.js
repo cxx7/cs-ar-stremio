@@ -13,7 +13,7 @@ test('manifest has required Stremio fields and default providers are NOT_IMPLEME
 
   const { registry } = createAddon();
   const list = registry.list();
-  assert.equal(list.length, 7);
+  assert.ok(list.length >= 7);
   assert.ok(list.every((p) => p.state === PROVIDER_STATES.NOT_IMPLEMENTED));
 });
 

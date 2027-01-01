@@ -1,28 +1,85 @@
 const { BaseProvider, PROVIDER_STATES } = require('./base-provider');
 const { ProviderRegistry } = require('./registry');
+const { HttpCatalogProvider } = require('./adapters/http-provider');
+const extraSources = require('./adapters/extra-sources.json');
 
 const TARGET_SOURCES = [
-  { id: 'faselhd', name: 'FaselHD', reason: 'لم يُنفذ بعد؛ يتطلب التحقق من النطاق الحالي واختبارات التكامل' },
-  { id: 'akwam', name: 'Akwam', reason: 'لم يُنفذ بعد؛ يتطلب التحقق من البنية الحالية واختبارات التكامل' },
-  { id: 'cimacloud', name: 'CimaCloud', reason: 'لم يُنفذ بعد؛ يعتمد على روابط ومستخرجات خارجية في Kotlin' },
-  { id: 'animeslayer', name: 'AnimeSlayer', reason: 'لم يُنفذ بعد؛ يتطلب التحقق من واجهات الوصول واختبارات التكامل' },
-  { id: 'arabseed', name: 'ArabSeed', reason: 'لم يُنفذ بعد؛ يتطلب التحقق من النطاق واختبارات التكامل' },
-  { id: 'stardima', name: 'StarDima', reason: 'لم يُنفذ بعد؛ يتطلب التحقق من البنية واختبارات التكامل' },
-  { id: 'egydead', name: 'EgyDead', reason: 'لم يُنفذ بعد؛ يتطلب التحقق من النطاق والمستخرجات واختبارات التكامل' }
+  { id: 'faselhd', name: 'FaselHD', reason: 'Pending live domain / adapter verification' },
+  { id: 'akwam', name: 'Akwam', reason: 'Pending live domain / adapter verification' },
+  { id: 'cimacloud', name: 'CimaCloud', reason: 'Pending live domain / adapter verification' },
+  { id: 'animeslayer', name: 'AnimeSlayer', reason: 'Pending live domain / adapter verification' },
+  { id: 'arabseed', name: 'ArabSeed', reason: 'Pending live domain / adapter verification' },
+  { id: 'stardima', name: 'StarDima', reason: 'Pending live domain / adapter verification' },
+  { id: 'egydead', name: 'EgyDead', reason: 'Pending live domain / adapter verification' },
 ];
+
+function getDisabledSet() {
+  return new Set(
+    String(process.env.DISABLED_PROVIDERS || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+function resolveSourceUrl(id) {
+  const envKey = `CSAR_URL_${String(id).toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
+  return String(process.env[envKey] || '').trim();
+}
 
 function createDefaultRegistry() {
   const registry = new ProviderRegistry();
-  for (const src of TARGET_SOURCES) {
-    registry.register(
-      new BaseProvider({
-        id: src.id,
-        name: src.name,
-        state: PROVIDER_STATES.NOT_IMPLEMENTED,
-        reason: src.reason
-      })
-    );
+  const disabled = getDisabledSet();
+
+  const merged = [
+    ...TARGET_SOURCES,
+    ...extraSources.map((s) => ({
+      id: s.id,
+      name: s.name,
+      reason: 'Extra source; set CSAR_URL_<ID> to activate',
+    })),
+  ];
+
+  const seen = new Set();
+  for (const src of merged) {
+    if (seen.has(src.id)) continue;
+    seen.add(src.id);
+
+    const url = resolveSourceUrl(src.id);
+    if (disabled.has(src.id)) {
+      registry.register(
+        new BaseProvider({
+          id: src.id,
+          name: src.name,
+          state: PROVIDER_STATES.DISABLED,
+          reason: 'Disabled via DISABLED_PROVIDERS',
+        })
+      );
+      continue;
+    }
+
+    if (url) {
+      registry.register(
+        new HttpCatalogProvider({
+          id: src.id,
+          name: src.name,
+          baseUrl: url,
+          state: PROVIDER_STATES.ACTIVE,
+          reason: 'Configured via env URL',
+        })
+      );
+    } else {
+      registry.register(
+        new BaseProvider({
+          id: src.id,
+          name: src.name,
+          state: PROVIDER_STATES.NOT_IMPLEMENTED,
+          reason: src.reason,
+        })
+      );
+    }
   }
+
   return registry;
 }
 
