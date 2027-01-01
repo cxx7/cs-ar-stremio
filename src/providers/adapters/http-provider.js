@@ -77,7 +77,7 @@ class HttpCatalogProvider extends BaseProvider {
       const normPath = urlObj.pathname.replace(/\/+$/, '') || '/';
       if (normPath === '/' || normPath === basePath) continue;
       if (BLOCKED_PATH_REGEX.test(urlObj.pathname + urlObj.search)) continue;
-      if (!MEDIA_HINT_REGEX.test(urlObj.pathname)) continue;
+      const hasSlugOrId = /(?:\/\d+|[-_]\d+|\.(?:html|php)$)/i.test(urlObj.pathname) || MEDIA_HINT_REGEX.test(urlObj.pathname);
 
       const text = match[2]
         .replace(/<[^>]+>/g, ' ')
