@@ -17,6 +17,53 @@ app.get('/health', (req, res) => {
   });
 });
 
+app.get('/debug/search', async (req, res) => {
+  try {
+    const providerId = String(req.query.provider || 'faselhd').toLowerCase();
+    const query = String(req.query.q || 'Batman');
+    const type = String(req.query.type || 'movie');
+    const provider = registry.providers.get(providerId);
+    if (!provider) return res.status(404).json({ error: 'provider not found', providerId });
+    if (typeof provider.debugSearch !== 'function') {
+      return res.status(400).json({ error: 'provider has no debugSearch' });
+    }
+    const result = await provider.debugSearch({ query, type });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: String(err.message || err) });
+  }
+});
+
+app.get('/debug/raw', async (req, res) => {
+  const url = String(req.query.url || '');
+  if (!url) return res.status(400).json({ error: 'url required' });
+  try {
+    const started = Date.now();
+    const r = await fetch(url, {
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Android 14; Mobile; rv:128.0) Gecko/128.0 Firefox/128.0',
+        'accept-language': 'ar,en-US;q=0.9,en;q=0.8',
+      },
+    });
+    const text = await r.text();
+    res.json({
+      url,
+      status: r.status,
+      ok: r.ok,
+      server: r.headers.get('server'),
+      contentType: r.headers.get('content-type'),
+      cfRay: r.headers.get('cf-ray'),
+      cfMitigated: r.headers.get('cf-mitigated'),
+      bodyLength: text.length,
+      bodySample: text.slice(0, 1000),
+      tookMs: Date.now() - started,
+    });
+  } catch (err) {
+    res.status(500).json({ url, error: String(err.message || err) });
+  }
+});
+
 app.use('/', getRouter(addonInterface));
 
 const port = Number(process.env.PORT) || 7000;

@@ -119,6 +119,54 @@ class HttpCatalogProvider extends BaseProvider {
     ];
   }
 
+  async debugSearch(input, maybeType = 'movie') {
+    const { query, type } =
+      typeof input === 'object' && input !== null
+        ? { query: input.query, type: input.type || 'movie' }
+        : { query: input, type: maybeType };
+
+    const baseUrl = this.getResolvedBaseUrl();
+    const attempts = [];
+    if (!baseUrl || !query) {
+      return { baseUrl, query, type, attempts, error: 'missing baseUrl or query' };
+    }
+    const urls = this.buildSearchUrls(baseUrl, query, type);
+    for (const url of urls) {
+      const started = Date.now();
+      try {
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(this.timeoutMs),
+          headers: {
+            'user-agent': 'Mozilla/5.0 (Android 14; Mobile; rv:128.0) Gecko/128.0 Firefox/128.0',
+            'accept-language': 'ar,en-US;q=0.9,en;q=0.8',
+          },
+        });
+        const text = await res.text();
+        const items = this.extractCandidates(text, baseUrl, type);
+        attempts.push({
+          url,
+          status: res.status,
+          ok: res.ok,
+          server: res.headers.get('server'),
+          contentType: res.headers.get('content-type'),
+          cfRay: res.headers.get('cf-ray'),
+          cfMitigated: res.headers.get('cf-mitigated'),
+          bodyLength: text.length,
+          bodySample: text.slice(0, 400),
+          candidates: items.length,
+          tookMs: Date.now() - started,
+        });
+      } catch (err) {
+        attempts.push({
+          url,
+          error: String(err && err.message ? err.message : err),
+          tookMs: Date.now() - started,
+        });
+      }
+    }
+    return { baseUrl, query, type, attempts };
+  }
+
   async search(input, maybeType = 'movie') {
     const { query, type } =
       typeof input === 'object' && input !== null
