@@ -148,9 +148,14 @@ class HttpCatalogProvider extends BaseProvider {
         .trim();
       if (!text || text.length < 2) continue;
 
+      let poster = null;
+      const imgMatch = match[2].match(/<img[^>]+(?:data-src|src)=["']([^"']+)["']/i);
+      if (imgMatch) poster = this.normalizeUrl(imgMatch[1], baseUrl);
+
       links.push({
         url: absUrl,
         title: text,
+        poster,
         score: this.scoreCandidate(urlObj, text, type),
       });
     }

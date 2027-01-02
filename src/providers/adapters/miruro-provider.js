@@ -74,9 +74,13 @@ class MiruroProvider extends HttpCatalogProvider {
     const out = [];
     const seen = new Set();
 
+    const queryTokens = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+
     for (const item of items) {
       const rawTitle = item.title;
       if (!matchType(rawTitle, type)) continue;
+      const hay = (rawTitle + ' ' + item.url).toLowerCase();
+      if (queryTokens.length && !queryTokens.every((t) => hay.includes(t))) continue;
 
       let urlObj;
       try {
@@ -97,6 +101,7 @@ class MiruroProvider extends HttpCatalogProvider {
         type,
         name: cleanTitle(rawTitle),
         url: item.url,
+        poster: item.poster || undefined,
         provider: this.id,
         rank: out.length + 1,
       });
@@ -278,9 +283,9 @@ class MiruroProvider extends HttpCatalogProvider {
       const formatLabel = isHls ? 'HLS' : 'MP4';
       const titleParts = [formatLabel];
       if (quality && quality.toLowerCase() !== formatLabel.toLowerCase()) titleParts.push(quality);
-      titleParts.push('EP ' + ep);
+      if (type === 'series') titleParts.push('EP ' + ep);
       streams.push({
-        name: 'Bee/Miruro',
+        name: 'Bee',
         title: titleParts.join(' • '),
         url,
         behaviorHints: {
@@ -297,7 +302,7 @@ class MiruroProvider extends HttpCatalogProvider {
     }
 
     streams.push({
-      name: 'Bee/Miruro',
+      name: 'Bee',
       title: `Open on Miruro (EP ${ep})`,
       externalUrl: watchUrl,
     });
