@@ -3,7 +3,7 @@ module.exports = {
   version: '1.0.0',
   name: 'CS-AR Stremio',
   description: 'إضافة عربية لـ Stremio مبنية على سجل مصادر قابل للتوسع من مشروع cs-ar',
-  resources: ['catalog', 'meta', 'stream'],
+  resources: ['catalog', 'meta'],
   types: ['movie', 'series'],
   catalogs: [
     {

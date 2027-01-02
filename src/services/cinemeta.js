@@ -9,6 +9,20 @@ async function fetchJson(url, timeoutMs = 15000) {
   return res.json();
 }
 
+function mapMeta(m, t) {
+  return {
+    id: m.id,
+    type: m.type || t,
+    name: m.name,
+    poster: m.poster,
+    background: m.background,
+    releaseInfo: m.releaseInfo,
+    imdbRating: m.imdbRating,
+    description: m.description,
+    provider: 'cinemeta',
+  };
+}
+
 async function searchCinemeta(type, query) {
   if (!query) return [];
   const t = type === 'series' ? 'series' : 'movie';
@@ -16,17 +30,19 @@ async function searchCinemeta(type, query) {
   try {
     const data = await fetchJson(url);
     const metas = Array.isArray(data.metas) ? data.metas : [];
-    return metas.slice(0, 25).map((m) => ({
-      id: m.id,
-      type: m.type || t,
-      name: m.name,
-      poster: m.poster,
-      background: m.background,
-      releaseInfo: m.releaseInfo,
-      imdbRating: m.imdbRating,
-      description: m.description,
-      provider: 'cinemeta',
-    }));
+    return metas.slice(0, 25).map((m) => mapMeta(m, t));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchCinemetaCatalog(type, catalog = 'top') {
+  const t = type === 'series' ? 'series' : 'movie';
+  const url = BASE + '/catalog/' + t + '/' + encodeURIComponent(catalog) + '.json';
+  try {
+    const data = await fetchJson(url);
+    const metas = Array.isArray(data.metas) ? data.metas : [];
+    return metas.slice(0, 30).map((m) => mapMeta(m, t));
   } catch {
     return [];
   }
@@ -43,4 +59,4 @@ async function getCinemetaMeta(type, id) {
   }
 }
 
-module.exports = { searchCinemeta, getCinemetaMeta };
+module.exports = { searchCinemeta, fetchCinemetaCatalog, getCinemetaMeta };

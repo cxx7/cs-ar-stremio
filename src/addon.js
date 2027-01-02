@@ -3,7 +3,7 @@ const manifest = require('./manifest');
 const { createDefaultRegistry } = require('./providers');
 const { MemoryCache } = require('./services/cache');
 const { searchAcrossProviders } = require('./services/search');
-const { searchCinemeta, getCinemetaMeta } = require('./services/cinemeta');
+const { searchCinemeta, fetchCinemetaCatalog, getCinemetaMeta } = require('./services/cinemeta');
 
 function providerLabel(provider) {
   if (provider.id === 'faselhd') return 'فاصل';
@@ -56,6 +56,10 @@ function createAddon({ registry = createDefaultRegistry(), cache = new MemoryCac
           if (merged.length >= 30) break;
         }
         return { metas: merged };
+      }
+      if (!onlyProviderId) {
+        const topMetas = await fetchCinemetaCatalog(type, 'top');
+        if (topMetas.length > 0) return { metas: topMetas };
       }
       const metas = await searchAcrossProviders({ registry, cache, type, query: '' });
       return { metas };
