@@ -11,6 +11,12 @@ const TARGET_SOURCES = [
   { id: 'arabseed', name: 'ArabSeed', reason: 'Pending live domain / adapter verification' },
   { id: 'stardima', name: 'StarDima', reason: 'Pending live domain / adapter verification' },
   { id: 'egydead', name: 'EgyDead', reason: 'Pending live domain / adapter verification' },
+  { id: 'krmzy', name: 'Krmzy', reason: 'Candidate from env URL' },
+  { id: 'eishk', name: 'Eishk', reason: 'Candidate from env URL' },
+  { id: 'alooy', name: 'AlooyTV', reason: 'Candidate from env URL' },
+  { id: 'bee', name: 'Miruro', reason: 'Candidate from env URL' },
+  { id: 'meowtv', name: 'MeowTV', reason: 'Candidate from env URL' },
+  { id: 'animerift', name: 'AnimeRift', reason: 'Candidate from env URL' },
 ];
 
 function getDisabledSet() {
