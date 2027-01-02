@@ -17,6 +17,9 @@ function normalizeTitle(s) {
 
 function createAddon({ registry = createDefaultRegistry(), cache = new MemoryCache(), onlyProviderId = null, manifestOverride = null } = {}) {
   const activeManifest = manifestOverride ? Object.assign({}, manifest, manifestOverride) : manifest;
+  const resources = Array.isArray(activeManifest.resources) ? activeManifest.resources : [];
+  const catalogs = Array.isArray(activeManifest.catalogs) ? activeManifest.catalogs : [];
+
   const builder = new addonBuilder(activeManifest);
 
   function getProviders() {
@@ -25,85 +28,91 @@ function createAddon({ registry = createDefaultRegistry(), cache = new MemoryCac
     return active.filter((p) => p.id === onlyProviderId);
   }
 
-  builder.defineCatalogHandler(async ({ type, extra = {} }) => {
-    const query = String(extra.search || '').trim();
-    if (query) {
-      const [cinemetaMetas, providerMetas] = await Promise.all([
-        searchCinemeta(type, query),
-        searchAcrossProviders({ registry, cache, type, query }),
-      ]);
-      const seen = new Set(cinemetaMetas.map((m) => normalizeTitle(m.name)));
-      const merged = cinemetaMetas.slice();
-      for (const m of providerMetas) {
-        const key = normalizeTitle(m.name);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        merged.push(m);
-        if (merged.length >= 30) break;
+  if (resources.includes('catalog') && catalogs.length > 0) {
+    builder.defineCatalogHandler(async ({ type, extra = {} }) => {
+      const query = String(extra.search || '').trim();
+      if (query) {
+        const [cinemetaMetas, providerMetas] = await Promise.all([
+          searchCinemeta(type, query),
+          searchAcrossProviders({ registry, cache, type, query }),
+        ]);
+        const seen = new Set(cinemetaMetas.map((m) => normalizeTitle(m.name)));
+        const merged = cinemetaMetas.slice();
+        for (const m of providerMetas) {
+          const key = normalizeTitle(m.name);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          merged.push(m);
+          if (merged.length >= 30) break;
+        }
+        return { metas: merged };
       }
-      return { metas: merged };
-    }
-    const metas = await searchAcrossProviders({ registry, cache, type, query: '' });
-    return { metas };
-  });
+      const metas = await searchAcrossProviders({ registry, cache, type, query: '' });
+      return { metas };
+    });
+  }
 
-  builder.defineMetaHandler(async ({ type, id }) => {
-    if (id && String(id).startsWith('tt')) {
-      const meta = await getCinemetaMeta(type, id);
-      if (meta) return { meta };
-    }
-    for (const provider of getProviders()) {
-      try {
-        const meta = await provider.getMeta({ type, id });
+  if (resources.includes('meta')) {
+    builder.defineMetaHandler(async ({ type, id }) => {
+      if (id && String(id).startsWith('tt')) {
+        const meta = await getCinemetaMeta(type, id);
         if (meta) return { meta };
-      } catch {}
-    }
-    return { meta: null };
-  });
+      }
+      for (const provider of getProviders()) {
+        try {
+          const meta = await provider.getMeta({ type, id });
+          if (meta) return { meta };
+        } catch {}
+      }
+      return { meta: null };
+    });
+  }
 
-  builder.defineStreamHandler(async ({ type, id }) => {
-    const streams = [];
-    const providers = getProviders();
+  if (resources.includes('stream')) {
+    builder.defineStreamHandler(async ({ type, id }) => {
+      const streams = [];
+      const providers = getProviders();
 
-    if (id && String(id).startsWith('tt')) {
-      const cm = await getCinemetaMeta(type, id);
-      const title = cm && cm.name ? String(cm.name) : '';
-      if (title) {
-        const normTitle = normalizeTitle(title);
-        const perProvider = await Promise.all(
-          providers.map(async (provider) => {
-            try {
-              const candidates = await provider.search({ type, query: title });
-              if (!Array.isArray(candidates) || candidates.length === 0) return [];
-              let best = candidates.find((c) => {
-                const n = normalizeTitle(c.name);
-                return n && (n.includes(normTitle) || normTitle.includes(n));
-              });
-              if (!best) best = candidates[0];
-              const found = await provider.getStreams({ type, id: best.id });
-              const label = providerLabel(provider);
-              return (Array.isArray(found) ? found : []).map((s) => Object.assign({}, s, { name: label }));
-            } catch {
-              return [];
-            }
-          })
-        );
-        for (const arr of perProvider) streams.push(...arr);
+      if (id && String(id).startsWith('tt')) {
+        const cm = await getCinemetaMeta(type, id);
+        const title = cm && cm.name ? String(cm.name) : '';
+        if (title) {
+          const normTitle = normalizeTitle(title);
+          const perProvider = await Promise.all(
+            providers.map(async (provider) => {
+              try {
+                const candidates = await provider.search({ type, query: title });
+                if (!Array.isArray(candidates) || candidates.length === 0) return [];
+                let best = candidates.find((c) => {
+                  const n = normalizeTitle(c.name);
+                  return n && (n.includes(normTitle) || normTitle.includes(n));
+                });
+                if (!best) best = candidates[0];
+                const found = await provider.getStreams({ type, id: best.id });
+                const label = providerLabel(provider);
+                return (Array.isArray(found) ? found : []).map((s) => Object.assign({}, s, { name: label }));
+              } catch {
+                return [];
+              }
+            })
+          );
+          for (const arr of perProvider) streams.push(...arr);
+        }
+        return { streams };
+      }
+
+      for (const provider of providers) {
+        try {
+          const found = await provider.getStreams({ type, id });
+          const label = providerLabel(provider);
+          if (Array.isArray(found)) {
+            streams.push(...found.map((s) => Object.assign({}, s, { name: label })));
+          }
+        } catch {}
       }
       return { streams };
-    }
-
-    for (const provider of providers) {
-      try {
-        const found = await provider.getStreams({ type, id });
-        const label = providerLabel(provider);
-        if (Array.isArray(found)) {
-          streams.push(...found.map((s) => Object.assign({}, s, { name: label })));
-        }
-      } catch {}
-    }
-    return { streams };
-  });
+    });
+  }
 
   return { interface: builder.getInterface(), registry, cache };
 }
