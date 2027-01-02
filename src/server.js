@@ -28,6 +28,36 @@ const beeAddon = createAddon({
 const app = express();
 app.disable('x-powered-by');
 
+app.get('/debug/solver', async (req, res) => {
+  try {
+    const solverUrl = String(process.env.FLARESOLVERR_URL || '').replace(/\/+$/, '');
+    if (!solverUrl) return res.status(400).json({ error: 'FLARESOLVERR_URL not configured' });
+    const started = Date.now();
+    const r = await fetch(solverUrl + '/health', { signal: AbortSignal.timeout(30000) });
+    const text = await r.text();
+    res.json({ solverUrl, status: r.status, ok: r.ok, body: text.slice(0, 500), tookMs: Date.now() - started });
+  } catch (err) {
+    res.status(500).json({ error: String(err.message || err) });
+  }
+});
+
+app.get('/debug/search', async (req, res) => {
+  try {
+    const providerId = String(req.query.provider || 'bee').toLowerCase();
+    const query = String(req.query.q || 'Batman');
+    const type = String(req.query.type || 'movie');
+    const provider = registry.providers.get(providerId);
+    if (!provider) return res.status(404).json({ error: 'provider not found', providerId });
+    if (typeof provider.debugSearch !== 'function') {
+      return res.status(400).json({ error: 'provider has no debugSearch' });
+    }
+    const result = await provider.debugSearch({ query, type });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: String(err.message || err) });
+  }
+});
+
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
