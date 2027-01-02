@@ -26,18 +26,33 @@ class HttpCatalogProvider extends BaseProvider {
   async fetchViaFlareSolverr(url) {
     const fsUrl = this.getFlareSolverrUrl();
     if (!fsUrl) throw new Error('FLARESOLVERR_URL not configured');
-    const body = { cmd: 'request.get', url, maxTimeout: 60000 };
+
+    const apiKey = String(
+      process.env.TRAWL_API_KEY || process.env.FLARESOLVERR_API_KEY || ''
+    ).trim();
+
+    const headers = { 'content-type': 'application/json' };
+    if (apiKey) headers['Authorization'] = 'Bearer ' + apiKey;
+
+    const body = {
+      cmd: 'request.get',
+      url,
+      maxTimeout: 60000,
+    };
+
     const res = await fetch(fsUrl + '/v1', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(90000),
     });
+
     if (!res.ok) throw new Error('FlareSolverr HTTP ' + res.status);
     const data = await res.json();
     if (data.status !== 'ok' || !data.solution) {
       throw new Error('FlareSolverr failed: ' + (data.message || 'unknown'));
     }
+
     return {
       text: data.solution.response || '',
       cookies: data.solution.cookies || [],
