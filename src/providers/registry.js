@@ -23,9 +23,6 @@ class ProviderRegistry {
     provider.latencyMs = latencyMs;
     if (error) {
       provider.lastError = String(error.message || error).slice(0, 200);
-      if (provider.state === PROVIDER_STATES.ACTIVE) {
-        provider.state = PROVIDER_STATES.ERROR;
-      }
     } else {
       provider.lastError = null;
     }

@@ -17,6 +17,23 @@ app.get('/health', (req, res) => {
   });
 });
 
+app.get('/debug/solver', async (req, res) => {
+  try {
+    const providerId = String(req.query.provider || 'faselhd').toLowerCase();
+    const provider = registry.providers.get(providerId);
+    const solverUrl = provider && typeof provider.getFlareSolverrUrl === 'function'
+      ? provider.getFlareSolverrUrl()
+      : String(process.env.FLARESOLVERR_URL || '').replace(/\/+$/, '');
+    if (!solverUrl) return res.status(400).json({ error: 'FLARESOLVERR_URL not configured' });
+    const started = Date.now();
+    const r = await fetch(solverUrl + '/health', { signal: AbortSignal.timeout(30000) });
+    const text = await r.text();
+    res.json({ solverUrl, status: r.status, ok: r.ok, body: text.slice(0, 500), tookMs: Date.now() - started });
+  } catch (err) {
+    res.status(500).json({ error: String(err.message || err) });
+  }
+});
+
 app.get('/debug/search', async (req, res) => {
   try {
     const providerId = String(req.query.provider || 'faselhd').toLowerCase();

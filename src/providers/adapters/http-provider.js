@@ -169,45 +169,61 @@ class HttpCatalogProvider extends BaseProvider {
         : { query: input, type: maybeType };
 
     const baseUrl = this.getResolvedBaseUrl();
+    const solverUrl = this.getFlareSolverrUrl();
     const attempts = [];
     if (!baseUrl || !query) {
-      return { baseUrl, query, type, attempts, error: 'missing baseUrl or query' };
+      return { baseUrl, query, type, solverUrl, attempts, error: 'missing baseUrl or query' };
     }
     const urls = this.buildSearchUrls(baseUrl, query, type);
     for (const url of urls) {
       const started = Date.now();
+      const attempt = { url };
       try {
-        const res = await fetch(url, {
-          signal: AbortSignal.timeout(this.timeoutMs),
-          headers: {
-            'user-agent': 'Mozilla/5.0 (Android 14; Mobile; rv:128.0) Gecko/128.0 Firefox/128.0',
-            'accept-language': 'ar,en-US;q=0.9,en;q=0.8',
-          },
-        });
-        const text = await res.text();
+        let text = '';
+        let usedSolver = false;
+        try {
+          const res = await fetch(url, {
+            signal: AbortSignal.timeout(this.timeoutMs),
+            headers: {
+              'user-agent': 'Mozilla/5.0 (Android 14; Mobile; rv:128.0) Gecko/128.0 Firefox/128.0',
+              'accept-language': 'ar,en-US;q=0.9,en;q=0.8',
+            },
+          });
+          attempt.status = res.status;
+          attempt.cfMitigated = res.headers.get('cf-mitigated');
+          if (attempt.cfMitigated === 'challenge' || res.status === 403) {
+            if (solverUrl) {
+              const solved = await this.fetchViaFlareSolverr(url);
+              text = solved.text;
+              usedSolver = true;
+            } else {
+              text = await res.text();
+            }
+          } else {
+            text = await res.text();
+          }
+        } catch (directErr) {
+          attempt.directError = String(directErr && directErr.message ? directErr.message : directErr);
+          if (solverUrl) {
+            const solved = await this.fetchViaFlareSolverr(url);
+            text = solved.text;
+            usedSolver = true;
+          } else {
+            throw directErr;
+          }
+        }
         const items = this.extractCandidates(text, baseUrl, type);
-        attempts.push({
-          url,
-          status: res.status,
-          ok: res.ok,
-          server: res.headers.get('server'),
-          contentType: res.headers.get('content-type'),
-          cfRay: res.headers.get('cf-ray'),
-          cfMitigated: res.headers.get('cf-mitigated'),
-          bodyLength: text.length,
-          bodySample: text.slice(0, 400),
-          candidates: items.length,
-          tookMs: Date.now() - started,
-        });
+        attempt.usedSolver = usedSolver;
+        attempt.bodyLength = text.length;
+        attempt.bodySample = text.slice(0, 300);
+        attempt.candidates = items.length;
       } catch (err) {
-        attempts.push({
-          url,
-          error: String(err && err.message ? err.message : err),
-          tookMs: Date.now() - started,
-        });
+        attempt.error = String(err && err.message ? err.message : err);
       }
+      attempt.tookMs = Date.now() - started;
+      attempts.push(attempt);
     }
-    return { baseUrl, query, type, attempts };
+    return { baseUrl, query, type, solverUrl, attempts };
   }
 
   async search(input, maybeType = 'movie') {

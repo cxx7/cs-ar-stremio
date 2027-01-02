@@ -12,7 +12,7 @@ async function runWithTimeout(promise, timeoutMs) {
   }
 }
 
-async function searchAcrossProviders({ registry, cache, type, query, timeoutMs = 4000 }) {
+async function searchAcrossProviders({ registry, cache, type, query, timeoutMs = Number(process.env.SEARCH_TIMEOUT_MS) || 25000 }) {
   const normalized = normalizeQuery(query);
   const cacheKey = `search:${type}:${normalized}`;
   const cached = cache.get(cacheKey);
