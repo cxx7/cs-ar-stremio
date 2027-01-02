@@ -108,7 +108,7 @@ class HttpCatalogProvider extends BaseProvider {
     let score = 0;
 
     if (MEDIA_HINT_REGEX.test(path)) score += 3;
-    if (/\/(watch|video|episode|movie|series|anime)\/[^/]+/i.test(path)) score += 3;
+    if (/\/(watch|video|episode|movie|series|anime|info)\/[^/]+/i.test(path)) score += 3;
     if (title.length >= 3 && title.length <= 140) score += 1;
     if (type === 'series' && /(series|show|season|episode|ep|مسلسل|حلقة|موسم)/i.test(`${path} ${title}`)) {
       score += 2;
@@ -138,7 +138,7 @@ class HttpCatalogProvider extends BaseProvider {
       if (/^\/(movies|series|episodes|anime)$/i.test(normPath)) continue;
       if (BLOCKED_PATH_REGEX.test(urlObj.pathname + urlObj.search)) continue;
 
-      const hasItemPath = /(?:\/(?:movies|series|episodes|anime|watch|video)\/[^/?#]+|(?:\/\d+|[-_]\d+|\.(?:html|php)$))/i.test(urlObj.pathname);
+      const hasItemPath = /(?:\/(?:movies|series|episodes|anime|watch|video|info)\/[^/?#]+|(?:\/\d+|[-_]\d+|\.(?:html|php)$))/i.test(urlObj.pathname);
       if (!hasItemPath) continue;
 
       const text = match[2]
@@ -170,10 +170,10 @@ class HttpCatalogProvider extends BaseProvider {
     const q = encodeURIComponent(query);
     const typeParam = type === 'series' ? 'series' : 'movie';
     return [
+      `${baseUrl}/search?q=${q}`,
       `${baseUrl}/?s=${q}&post_type=${typeParam}`,
       `${baseUrl}/?s=${q}`,
       `${baseUrl}/search/${q}`,
-      `${baseUrl}/search?q=${q}`,
     ];
   }
 
