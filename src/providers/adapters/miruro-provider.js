@@ -130,10 +130,26 @@ class MiruroProvider extends HttpCatalogProvider {
     }
 
     let poster = null;
-    const ogRe1 = /<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)["']/i;
-    const ogRe2 = /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image["']/i;
-    const m1 = html.match(ogRe1) || html.match(ogRe2);
-    if (m1) poster = decodeHtmlEntities(m1[1]);
+    const allImages = [];
+    const ogAllRe = /<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/gi;
+    let imMatch;
+    while ((imMatch = ogAllRe.exec(html)) !== null) {
+      allImages.push(decodeHtmlEntities(imMatch[1]));
+    }
+    const ogRevRe = /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/gi;
+    while ((imMatch = ogRevRe.exec(html)) !== null) {
+      allImages.push(decodeHtmlEntities(imMatch[1]));
+    }
+    const filteredImages = allImages.filter(
+      (u) => u && !/icon-output\.png/i.test(u) && !/miruro\.tv\/icon/i.test(u)
+    );
+    if (filteredImages.length > 0) {
+      poster = filteredImages.find((u) => /anilist|cdn|banner|cover|poster/i.test(u)) || filteredImages[0];
+    }
+    if (!poster) {
+      const anilistImg = html.match(/https?:\/\/[^"'\s]+anilistcdn[^"'\s]+/i);
+      if (anilistImg) poster = anilistImg[0];
+    }
 
     if (!poster) {
       const twRe = /<meta[^>]+(?:property|name)=["']twitter:image["'][^>]+content=["']([^"']+)["']/i;
@@ -258,10 +274,14 @@ class MiruroProvider extends HttpCatalogProvider {
       if (idx > 12) break;
       const qualityMatch = url.match(/(\d{3,4}p)/i);
       const isHls = /\.m3u8/i.test(url);
-      const quality = qualityMatch ? qualityMatch[1] : (isHls ? 'HLS' : 'MP4');
+      const quality = qualityMatch ? qualityMatch[1] : null;
+      const formatLabel = isHls ? 'HLS' : 'MP4';
+      const titleParts = [formatLabel];
+      if (quality && quality.toLowerCase() !== formatLabel.toLowerCase()) titleParts.push(quality);
+      titleParts.push('EP ' + ep);
       streams.push({
         name: 'Bee/Miruro',
-        title: `${isHls ? 'HLS' : 'MP4'} • ${quality} • EP ${ep}`,
+        title: titleParts.join(' • '),
         url,
         behaviorHints: {
           notWebReady: true,
