@@ -1,0 +1,5 @@
+
+> cs-ar-stremio@1.0.0 start
+> node src/server.js
+
+CS-AR Stremio listening on port 7000
