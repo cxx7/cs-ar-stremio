@@ -1,6 +1,7 @@
 const { BaseProvider, PROVIDER_STATES } = require('./base-provider');
 const { ProviderRegistry } = require('./registry');
 const { HttpCatalogProvider } = require('./adapters/http-provider');
+const { MiruroProvider } = require('./adapters/miruro-provider');
 const extraSources = require('./adapters/extra-sources.json');
 
 const TARGET_SOURCES = [
@@ -65,8 +66,9 @@ function createDefaultRegistry() {
     }
 
     if (url) {
+      const ProviderClass = src.id === 'bee' ? MiruroProvider : HttpCatalogProvider;
       registry.register(
-        new HttpCatalogProvider({
+        new ProviderClass({
           id: src.id,
           name: src.name,
           baseUrl: url,
