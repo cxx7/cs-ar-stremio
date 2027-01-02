@@ -81,9 +81,28 @@ app.get('/debug/raw', async (req, res) => {
   }
 });
 
-app.use('/', getRouter(addonInterface));
+
 
 const port = Number(process.env.PORT) || 7000;
+
+const mainRouter = getRouter(addonInterface);
+const faselhdRouter = getRouter(faselhdAddon.interface);
+const beeRouter = getRouter(beeAddon.interface);
+
+app.use((req, res, next) => {
+  if (req.path === '/faselhd' || req.path.startsWith('/faselhd/')) {
+    req.url = req.url.replace(/^\/faselhd/, '') || '/';
+    req.originalUrl = req.originalUrl.replace(/^\/faselhd/, '') || '/';
+    return faselhdRouter(req, res, next);
+  }
+  if (req.path === '/bee' || req.path.startsWith('/bee/')) {
+    req.url = req.url.replace(/^\/bee/, '') || '/';
+    req.originalUrl = req.originalUrl.replace(/^\/bee/, '') || '/';
+    return beeRouter(req, res, next);
+  }
+  return mainRouter(req, res, next);
+});
+
 app.listen(port, '0.0.0.0', () => {
   console.log(`CS-AR Stremio listening on port ${port}`);
 });
